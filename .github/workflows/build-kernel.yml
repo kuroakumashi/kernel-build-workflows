@@ -18,20 +18,42 @@ jobs:
           cd src
           git checkout dev
 
-      - name: Install build tools
+      - name: Download Samsung toolchain (clang-r383902)
+        run: |
+          mkdir -p toolchain/clang/host/linux-x86
+          git clone --depth 1 --branch android13-release https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 toolchain/clang/host/linux-x86
+          
+      - name: Download Samsung toolchain (GCC 4.9)
+        run: |
+          mkdir -p toolchain/gcc/linux-x86/aarch64
+          git clone --depth 1 --branch android13-release https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9 toolchain/gcc/linux-x86/aarch64/aarch64-linux-android-4.9
+
+      - name: Install build dependencies
         run: |
           sudo apt update
-          sudo apt install -y clang lld gcc make bc flex bison libssl-dev
+          sudo apt install -y make bc flex bison libssl-dev
 
-      - name: Configure kernel
+      - name: Configure kernel (Samsung method)
         run: |
           cd src
-          make ARCH=arm64 CC=clang LD=ld.lld HOSTCC=gcc CLANG_TRIPLE=aarch64-linux-gnu- KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y a04e_defconfig
+          export ANDROID_MAJOR_VERSION=r
+          export ARCH=arm64
+          export CROSS_COMPILE=$(pwd)/../toolchain/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/bin/aarch64-linux-androidkernel-
+          export CC=$(pwd)/../toolchain/clang/host/linux-x86/clang-r383902/bin/clang
+          export CLANG_TRIPLE=$(pwd)/../toolchain/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/bin/aarch64-linux-gnu-
+          export LD_LIBRARY_PATH=$(pwd)/../toolchain/clang/host/linux-x86/clang-r383902/lib64:$LD_LIBRARY_PATH
+          make O=$(pwd)/out KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y a04e_defconfig
 
-      - name: Build kernel
+      - name: Build kernel (Samsung method)
         run: |
           cd src
-          make -j$(nproc) ARCH=arm64 CC=clang LD=ld.lld HOSTCC=gcc CLANG_TRIPLE=aarch64-linux-gnu- KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y
+          export ANDROID_MAJOR_VERSION=r
+          export ARCH=arm64
+          export CROSS_COMPILE=$(pwd)/../toolchain/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/bin/aarch64-linux-androidkernel-
+          export CC=$(pwd)/../toolchain/clang/host/linux-x86/clang-r383902/bin/clang
+          export CLANG_TRIPLE=$(pwd)/../toolchain/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/bin/aarch64-linux-gnu-
+          export LD_LIBRARY_PATH=$(pwd)/../toolchain/clang/host/linux-x86/clang-r383902/lib64:$LD_LIBRARY_PATH
+          make -j$(nproc) O=$(pwd)/out KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y
 
       - name: Upload kernel image
         uses: actions/upload-artifact@v4
