@@ -1,0 +1,46 @@
+name: Build Kernel
+
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout workflow repo
+        uses: actions/checkout@v4
+
+      - name: Clone private kernel source
+        run: |
+          git clone https://${{ secrets.KERNEL_TOKEN }}@github.com/kuroakumashi/android_kernel_samsung_a04e.git src
+          cd src
+          git checkout dev
+
+      - name: Install build tools
+        run: |
+          sudo apt update
+          sudo apt install -y clang lld gcc make bc flex bison libssl-dev
+
+      - name: Configure kernel
+        run: |
+          cd src
+          make ARCH=arm64 CC=clang LD=ld.lld HOSTCC=gcc CLANG_TRIPLE=aarch64-linux-gnu- KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y a04e_defconfig
+
+      - name: Build kernel
+        run: |
+          cd src
+          make -j$(nproc) ARCH=arm64 CC=clang LD=ld.lld HOSTCC=gcc CLANG_TRIPLE=aarch64-linux-gnu- KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y
+
+      - name: Upload kernel image
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-image
+          path: src/arch/arm64/boot/Image.gz
+
+      - name: Upload modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-modules
+          path: src/drivers/*/*.ko
