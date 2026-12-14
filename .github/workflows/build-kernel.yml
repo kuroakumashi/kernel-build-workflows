@@ -12,36 +12,36 @@ jobs:
           cd src && git checkout dev
       - name: Download clang-r383902
         run: git clone --depth 1 --branch android12-release https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 toolchain/clang
-      - name: Verify clang exists
-        run: |
-          ls -la toolchain/clang/clang-r383902/bin/clang || echo "CLANG NOT FOUND"
-          find toolchain/clang -name clang -type f | head -5
       - name: Install host deps
         run: sudo apt update && sudo apt install -y make bc flex bison libssl-dev lld gcc-aarch64-linux-gnu
-      - name: Configure
+      - name: Configure + match stock vermagic (config-only, no source edits)
         run: |
           cd src
-          export ANDROID_MAJOR_VERSION=r
-          export ARCH=arm64
-          make -C $(pwd) O=$(pwd)/out \
-            CC=$(pwd)/../toolchain/clang/clang-r383902/bin/clang \
-            CLANG_TRIPLE=aarch64-linux-gnu- \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            LD=ld.lld \
-            KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y \
-            a04e_defconfig
+          export ANDROID_MAJOR_VERSION=r ARCH=arm64
+          make -C $(pwd) O=$(pwd)/out CC=$(pwd)/../toolchain/clang/clang-r383902/bin/clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LD=ld.lld KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y a04e_defconfig
+          : > .scmversion
+          ./scripts/config --file out/.config --set-str LOCALVERSION "-28581296-abA042FXXSIEZK5"
+          ./scripts/config --file out/.config -d LOCALVERSION_AUTO
+          ./scripts/config --file out/.config -e MODULE_FORCE_LOAD
+          ./scripts/config --file out/.config -e MODULE_UNLOAD
+          ./scripts/config --file out/.config -e MODULE_FORCE_UNLOAD
+          ./scripts/config --file out/.config -d MODVERSIONS
+          ./scripts/config --file out/.config -d MODULE_SIG
+          ./scripts/config --file out/.config -d MODULE_SIG_FORCE
+          ./scripts/config --file out/.config -d MODULE_SIG_ALL
+          make -C $(pwd) O=$(pwd)/out ARCH=arm64 olddefconfig
+          echo "=== KERNELRELEASE (must equal stock) ==="
+          make -C $(pwd) O=$(pwd)/out ARCH=arm64 kernelrelease
       - name: Build
         run: |
           cd src
-          export ANDROID_MAJOR_VERSION=r
-          export ARCH=arm64
-          make -C $(pwd) O=$(pwd)/out -j$(nproc) \
-            CC=$(pwd)/../toolchain/clang/clang-r383902/bin/clang \
-            CLANG_TRIPLE=aarch64-linux-gnu- \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            LD=ld.lld \
-            KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y
+          export ANDROID_MAJOR_VERSION=r ARCH=arm64
+          make -C $(pwd) O=$(pwd)/out -j$(nproc) CC=$(pwd)/../toolchain/clang/clang-r383902/bin/clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LD=ld.lld KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y
       - uses: actions/upload-artifact@v4
         with:
           name: kernel-image
           path: src/out/arch/arm64/boot/Image.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel-config
+          path: src/out/.config
