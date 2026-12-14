@@ -23,28 +23,30 @@ jobs:
         run: git clone --depth 1 --branch android12-release https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 toolchain/clang
       - name: Install host deps
         run: sudo apt update && sudo apt install -y make bc flex bison libssl-dev lld gcc-aarch64-linux-gnu
-      - name: Configure and match stock version
+      - name: Configure with chisa defconfig
         run: |
           cd src
           export ANDROID_MAJOR_VERSION=r
-          make -C "$PWD" O="$PWD/out" $MF a04e_defconfig
           : > .scmversion
-          : > out/.scmversion
-          bash scripts/config --file out/.config --set-str LOCALVERSION "-28581296-abA042FXXSIEZK5"
-          bash scripts/config --file out/.config -d LOCALVERSION_AUTO
-          bash scripts/config --file out/.config -d MODULE_SIG
-          bash scripts/config --file out/.config -d MODULE_SIG_FORCE
-          bash scripts/config --file out/.config -e MODULE_FORCE_LOAD
-          make -C "$PWD" O="$PWD/out" $MF olddefconfig
+          make -C "$PWD" O="$PWD/out" $MF a04e-chisa_defconfig
           echo "=== config check ==="
-          grep -E "LOCALVERSION|MODULE_SIG|MODULE_FORCE_LOAD|MODVERSIONS|MODULE_UNLOAD" out/.config
-          echo "=== kernelrelease (must equal 4.19.191-28581296-abA042FXXSIEZK5) ==="
-          make -C "$PWD" O="$PWD/out" $MF -s kernelrelease || echo "(target unavailable; use grep above)"
+          grep -E "LOCALVERSION=|LOCALVERSION_AUTO|SECURITY_DEFEX|PROCA=|FIVE=|_UH=|TIMA=|DM_VERITY|INTEGRITY=|MODULE_FORCE_LOAD|MODVERSIONS|MODULE_UNLOAD" out/.config
+          echo "=== kernelrelease ==="
+          make -C "$PWD" O="$PWD/out" $MF -s kernelrelease
       - name: Build
         run: |
           cd src
           export ANDROID_MAJOR_VERSION=r
-          make -C "$PWD" O="$PWD/out" $MF -j$(nproc)
+          make -C "$PWD" O="$PWD/out" $MF \
+            KBUILD_BUILD_USER=rover \
+            KBUILD_BUILD_HOST=sol3 \
+            KBUILD_BUILD_TIMESTAMP="Thu Jan 01 11:11:11 JST 2027" \
+            KBUILD_BUILD_VERSION=1 \
+            -j$(nproc)
+      - name: Stage extras
+        run: |
+          cp src/out/.config kernel-config.txt
+          cp src/out/Module.symvers Module.symvers
       - uses: actions/upload-artifact@v4
         with:
           name: kernel-image
@@ -52,4 +54,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: kernel-config
-          path: src/out/.config
+          path: kernel-config.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: module-symvers
+          path: Module.symvers
