@@ -13,6 +13,7 @@ jobs:
         LD=ld.lld
         KCFLAGS=-w
         CONFIG_SECTION_MISMATCH_WARN_ONLY=y
+        LOCALVERSION=-chisa
     steps:
       - uses: actions/checkout@v5
       - name: Clone kernel source
